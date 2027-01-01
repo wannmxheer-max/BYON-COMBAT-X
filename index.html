@@ -1,0 +1,807 @@
+
+
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<title>BYON COMBAT X</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#080b12;color:white;font-family:Arial;overflow:hidden}
+
+#game{position:fixed;inset:0}
+
+canvas{display:block}
+
+#top{position:absolute;top:10px;left:8px;right:8px;display:flex;gap:8px;justify-content:space-between;pointer-events:none}
+
+.panel{width:50%;padding:9px;background:#101722eF;border:1px solid #526078;border-radius:10px}
+
+.name{font-weight:bold;font-size:13px;margin-bottom:6px}
+
+.bar{height:12px;background:#343b48;border-radius:8px;overflow:hidden;margin:5px 0}
+
+.hp{height:100%;background:#e33d48;width:100%;transition:width .2s}
+
+.st{height:100%;background:#27b9ed;width:100%;transition:width .2s}
+
+small{font-size:9px;color:#ccd1db}
+
+#title{position:absolute;top:102px;width:100%;text-align:center;font-weight:1000;font-size:24px;letter-spacing:3px;text-shadow:0 2px 8px black}
+
+#round{position:absolute;top:136px;width:100%;text-align:center;color:#e8bd62;font-size:11px}
+
+#message{position:absolute;top:44%;width:100%;text-align:center;font-size:29px;font-weight:1000;text-shadow:0 2px 12px black;pointer-events:none}
+
+#controls{position:absolute;bottom:15px;left:9px;right:9px;display:flex;justify-content:space-between;align-items:end;gap:5px}
+
+.group{display:flex;gap:5px;flex-wrap:wrap;max-width:52%}
+
+button{border:1px solid #65748d;background:#182235;color:white;border-radius:11px;padding:13px 10px;min-width:53px;min-height:49px;font-weight:bold;font-size:12px;touch-action:none}
+
+button:active{background:#b52d3b;transform:scale(.94)}
+
+.attack{background:#8f202d}
+
+#reset{position:absolute;top:172px;left:50%;transform:translateX(-50%);min-height:33px;padding:6px 15px;background:#9c2635}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="game"></div>
+
+<div id="top">
+
+ <div class="panel">
+
+  <div class="name">PLAYER 1</div>
+
+  <div class="bar"><div id="hp1" class="hp"></div></div>
+
+  <small>HEALTH</small>
+
+  <div class="bar"><div id="st1" class="st"></div></div>
+
+  <small>STAMINA</small>
+
+ </div>
+
+ <div class="panel">
+
+  <div class="name" style="text-align:right">CPU FIGHTER</div>
+
+  <div class="bar"><div id="hp2" class="hp"></div></div>
+
+  <small>HEALTH</small>
+
+  <div class="bar"><div id="st2" class="st"></div></div>
+
+  <small>STAMINA</small>
+
+ </div>
+
+</div>
+
+<div id="title">BYON COMBAT X</div>
+
+<div id="round">ROUND 1 • MAIN EVENT</div>
+
+<button id="reset">RESTART</button>
+
+<div id="message">FIGHT!</div>
+
+<div id="controls">
+
+ <div class="group">
+
+  <button id="left">◀</button>
+
+  <button id="right">▶</button>
+
+  <button id="guard">GUARD</button>
+
+ </div>
+
+ <div class="group">
+
+  <button class="attack" data-hit="punch">PUNCH</button>
+
+  <button class="attack" data-hit="kick">KICK</button>
+
+  <button class="attack" data-hit="elbow">ELBOW</button>
+
+ </div>
+
+</div>
+
+<script type="module">
+
+import * as THREE from
+
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+
+scene.background=new THREE.Color(0x080d19);
+
+scene.fog=new THREE.Fog(0x080d19,15,30);
+
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
+
+camera.position.set(0,5.5,12);
+
+camera.lookAt(0,1,0);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+
+renderer.setSize(innerWidth,innerHeight);
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+
+renderer.shadowMap.enabled=true;
+
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+document.querySelector('#game').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x303b55,2));
+
+const sun=new THREE.DirectionalLight(0xffffff,3);
+
+sun.position.set(-5,9,7);
+
+sun.castShadow=true;
+
+scene.add(sun);
+
+// ARENA
+
+const floor=new THREE.Mesh(
+
+ new THREE.PlaneGeometry(30,30),
+
+ new THREE.MeshStandardMaterial({color:0x111a29,roughness:.9})
+
+);
+
+floor.rotation.x=-Math.PI/2;
+
+floor.receiveShadow=true;
+
+scene.add(floor);
+
+const mat=(c,rough=.65)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+
+const ring=new THREE.Mesh(
+
+ new THREE.BoxGeometry(9,.2,7),
+
+ mat(0x273347)
+
+);
+
+ring.position.y=.1;
+
+scene.add(ring);
+
+for(const x of [-4.4,4.4]){
+
+ for(const z of [-3.4,3.4]){
+
+  const p=new THREE.Mesh(
+
+   new THREE.CylinderGeometry(.09,.09,2.5,12),
+
+   mat(0xd9b65c,.3)
+
+  );
+
+  p.position.set(x,1.3,z);
+
+  scene.add(p);
+
+ }
+
+}
+
+for(const y of [1,1.5,2]){
+
+ const points=[
+
+  new THREE.Vector3(-4.4,y,-3.4),
+
+  new THREE.Vector3(4.4,y,-3.4),
+
+  new THREE.Vector3(4.4,y,3.4),
+
+  new THREE.Vector3(-4.4,y,3.4),
+
+  new THREE.Vector3(-4.4,y,-3.4)
+
+ ];
+
+ const curve=new THREE.CatmullRomCurve3(points);
+
+ scene.add(new THREE.Mesh(
+
+  new THREE.TubeGeometry(curve,100,.025,6,false),
+
+  mat(0xe4e6ed)
+
+ ));
+
+}
+
+// PROCEDURAL FIGHTER
+
+function createFighter(skinColor,shortColor,gloveColor,hairColor){
+
+ const root=new THREE.Group();
+
+ const body=new THREE.Group();
+
+ root.add(body);
+
+ const skin=mat(skinColor);
+
+ const shorts=mat(shortColor);
+
+ const glove=mat(gloveColor);
+
+ const hair=mat(hairColor);
+
+ const dark=mat(0x191a20);
+
+ function ball(parent,x,y,z,sx,sy,sz,m){
+
+  const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),m);
+
+  o.position.set(x,y,z);
+
+  o.scale.set(sx,sy,sz);
+
+  o.castShadow=true;
+
+  parent.add(o);
+
+  return o;
+
+ }
+
+ function bone(parent,x,y,z,length,radius,m){
+
+  const g=new THREE.Group();
+
+  g.position.set(x,y,z);
+
+  const mesh=new THREE.Mesh(
+
+   new THREE.CylinderGeometry(radius*.82,radius,length,16),
+
+   m
+
+  );
+
+  mesh.position.y=-length/2;
+
+  mesh.castShadow=true;
+
+  g.add(mesh);
+
+  parent.add(g);
+
+  return g;
+
+ }
+
+ // SHIRTLESS BODY
+
+ ball(body,0,1.4,0,.43,.57,.25,skin);
+
+ ball(body,-.2,1.67,.12,.24,.18,.17,skin);
+
+ ball(body,.2,1.67,.12,.24,.18,.17,skin);
+
+ // SIX PACK
+
+ for(let row=0;row<3;row++){
+
+  for(const side of [-1,1]){
+
+   ball(body,side*.105,1.43-row*.14,.235,.083,.06,.035,skin);
+
+  }
+
+ }
+
+ // NECK AND HEAD
+
+ ball(body,0,1.91,0,.15,.2,.15,skin);
+
+ ball(body,0,2.25,0,.29,.34,.27,skin);
+
+ ball(body,0,2.49,-.03,.30,.15,.28,hair);
+
+ // HAIR SIDES
+
+ ball(body,-.26,2.3,0,.055,.2,.23,hair);
+
+ ball(body,.26,2.3,0,.055,.2,.23,hair);
+
+ // FACE
+
+ ball(body,-.105,2.29,.238,.035,.025,.018,dark);
+
+ ball(body,.105,2.29,.238,.035,.025,.018,dark);
+
+ ball(body,0,2.2,.27,.045,.055,.04,skin);
+
+ // SHORTS
+
+ ball(body,0,.91,0,.4,.23,.26,shorts);
+
+ // ARMS
+
+ const armL=bone(body,-.51,1.7,0,.57,.115,skin);
+
+ const armR=bone(body,.51,1.7,0,.57,.115,skin);
+
+ // BOXING GLOVES
+
+ ball(armL,0,-.57,.07,.19,.16,.18,glove);
+
+ ball(armR,0,-.57,.07,.19,.16,.18,glove);
+
+ // GLOVE CUFFS
+
+ ball(armL,0,-.42,0,.12,.11,.12,dark);
+
+ ball(armR,0,-.42,0,.12,.11,.12,dark);
+
+ // LEGS
+
+ const legL=bone(body,-.2,.82,0,.74,.14,skin);
+
+ const legR=bone(body,.2,.82,0,.74,.14,skin);
+
+ // FEET
+
+ ball(legL,0,-.73,.1,.14,.11,.24,dark);
+
+ ball(legR,0,-.73,.1,.14,.11,.24,dark);
+
+ root.userData={
+
+  body,armL,armR,legL,legR,
+
+  hp:100,stamina:100,
+
+  attack:0,guard:false,
+
+  down:false,ko:false,
+
+  downTimer:0,
+
+  fallDirection:1,
+
+  recovering:false,
+
+  walk:0
+
+ };
+
+ return root;
+
+}
+
+const player=createFighter(0xa76d50,0x193e85,0xd72e43,0x17151a);
+
+const enemy=createFighter(0x956047,0x851d2c,0x252d4d,0x17151a);
+
+player.position.set(-1.7,0,.2);
+
+enemy.position.set(1.7,0,-.2);
+
+scene.add(player,enemy);
+
+let ended=false;
+
+let messageTimer=0;
+
+let cpuTimer=0;
+
+const $=id=>document.getElementById(id);
+
+function say(text){
+
+ $('message').textContent=text;
+
+ messageTimer=1.3;
+
+}
+
+function bars(){
+
+ $('hp1').style.width=player.userData.hp+'%';
+
+ $('hp2').style.width=enemy.userData.hp+'%';
+
+ $('st1').style.width=player.userData.stamina+'%';
+
+ $('st2').style.width=enemy.userData.stamina+'%';
+
+}
+
+function knockdown(f,ko=false){
+
+ const d=f.userData;
+
+ if(d.down||d.ko)return;
+
+ d.down=true;
+
+ d.ko=ko;
+
+ d.downTimer=ko?999:2.5;
+
+ d.fallDirection=f===player?-1:1;
+
+ if(ko){
+
+  say('KNOCKOUT!');
+
+  ended=true;
+
+ }else{
+
+  say('KNOCKDOWN!');
+
+ }
+
+}
+
+function attack(f,type){
+
+ if(ended)return;
+
+ const d=f.userData;
+
+ if(d.down||d.stamina<12||d.attack>0)return;
+
+ d.stamina-=type==='kick'?23:15;
+
+ d.attack=.48;
+
+ const target=f===player?enemy:player;
+
+ const distance=Math.abs(f.position.x-target.position.x);
+
+ if(type==='punch'){
+
+  d.armR.rotation.x=-1.8;
+
+  d.armR.rotation.z=-.3;
+
+ }
+
+ if(type==='elbow'){
+
+  d.armR.rotation.x=-1.4;
+
+  d.armR.rotation.z=-.8;
+
+ }
+
+ if(type==='kick'){
+
+  d.legR.rotation.x=-1.5;
+
+ }
+
+ if(distance<2.8){
+
+  if(target.userData.guard){
+
+   target.userData.stamina=Math.max(0,target.userData.stamina-8);
+
+   say('BLOCKED!');
+
+  }else{
+
+   const damage=type==='kick'?14:type==='elbow'?11:9;
+
+   target.userData.hp=Math.max(0,target.userData.hp-damage);
+
+   say(type.toUpperCase()+' HIT!');
+
+   if(target.userData.hp<=0){
+
+    knockdown(target,true);
+
+   }else if(target.userData.hp<=25){
+
+    knockdown(target,false);
+
+   }
+
+  }
+
+ }
+
+ bars();
+
+}
+
+// CONTROLS
+
+let left=false,right=false;
+
+function hold(id,fn){
+
+ const b=$(id);
+
+ b.addEventListener('pointerdown',e=>{
+
+  e.preventDefault();
+
+  b.setPointerCapture(e.pointerId);
+
+  fn(true);
+
+ });
+
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>
+
+  b.addEventListener(ev,()=>fn(false))
+
+ );
+
+}
+
+hold('left',v=>left=v);
+
+hold('right',v=>right=v);
+
+hold('guard',v=>player.userData.guard=v);
+
+document.querySelectorAll('[data-hit]').forEach(b=>{
+
+ b.addEventListener('pointerdown',e=>{
+
+  e.preventDefault();
+
+  attack(player,b.dataset.hit);
+
+ });
+
+});
+
+// ANIMATION
+
+function animateFighter(f,dt,time){
+
+ const d=f.userData;
+
+ d.stamina=Math.min(100,d.stamina+dt*7);
+
+ if(d.down){
+
+  d.downTimer-=dt;
+
+  f.rotation.z=THREE.MathUtils.damp(
+
+   f.rotation.z,d.fallDirection*1.42,7,dt
+
+  );
+
+  f.position.y=THREE.MathUtils.damp(f.position.y,.12,7,dt);
+
+  if(d.downTimer<=0&&!d.ko){
+
+   d.down=false;
+
+   f.rotation.z=0;
+
+   f.position.y=0;
+
+   say('FIGHT!');
+
+  }
+
+  return;
+
+ }
+
+ d.attack=Math.max(0,d.attack-dt);
+
+ if(d.attack<=0){
+
+  d.body.rotation.x=THREE.MathUtils.damp(d.body.rotation.x,0,9,dt);
+
+  d.armL.rotation.x=THREE.MathUtils.damp(d.armL.rotation.x,0,9,dt);
+
+  d.armR.rotation.x=THREE.MathUtils.damp(d.armR.rotation.x,0,9,dt);
+
+  d.armL.rotation.z=THREE.MathUtils.damp(d.armL.rotation.z,0,9,dt);
+
+  d.armR.rotation.z=THREE.MathUtils.damp(d.armR.rotation.z,0,9,dt);
+
+  d.legL.rotation.x=THREE.MathUtils.damp(d.legL.rotation.x,0,9,dt);
+
+  d.legR.rotation.x=THREE.MathUtils.damp(d.legR.rotation.x,0,9,dt);
+
+ }
+
+ if(d.guard){
+
+  d.armL.rotation.x=-1;
+
+  d.armR.rotation.x=-1;
+
+ }
+
+ const moving=f===player?(left||right):false;
+
+ d.walk+=dt*(moving?9:3);
+
+ if(moving){
+
+  d.body.position.y=Math.abs(Math.sin(d.walk))*.035;
+
+ }else{
+
+  d.body.position.y=0;
+
+ }
+
+}
+
+function reset(){
+
+ [player,enemy].forEach((f,i)=>{
+
+  const d=f.userData;
+
+  d.hp=100;
+
+  d.stamina=100;
+
+  d.attack=0;
+
+  d.guard=false;
+
+  d.down=false;
+
+  d.ko=false;
+
+  d.downTimer=0;
+
+  d.body.rotation.set(0,0,0);
+
+  d.armL.rotation.set(0,0,0);
+
+  d.armR.rotation.set(0,0,0);
+
+  d.legL.rotation.set(0,0,0);
+
+  d.legR.rotation.set(0,0,0);
+
+  f.rotation.set(0,0,0);
+
+  f.position.set(i===0?-1.7:1.7,0,i===0?.2:-.2);
+
+ });
+
+ ended=false;
+
+ cpuTimer=1;
+
+ say('FIGHT!');
+
+ bars();
+
+}
+
+$('reset').onclick=reset;
+
+// GAME LOOP
+
+let last=performance.now();
+
+function loop(now){
+
+ requestAnimationFrame(loop);
+
+ const dt=Math.min((now-last)/1000,.04);
+
+ last=now;
+
+ animateFighter(player,dt,now);
+
+ animateFighter(enemy,dt,now);
+
+ if(!ended){
+
+  if(!player.userData.down){
+
+   if(left)player.position.x-=dt*2.2;
+
+   if(right)player.position.x+=dt*2.2;
+
+  }
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-3.2,1.3);
+
+  const distance=enemy.position.x-player.position.x;
+
+  if(!enemy.userData.down){
+
+   if(distance>2.1)enemy.position.x-=dt*.65;
+
+   cpuTimer-=dt;
+
+   if(cpuTimer<=0&&distance<2.8){
+
+    cpuTimer=1.5+Math.random();
+
+    attack(enemy,Math.random()>.75?'kick':'punch');
+
+   }
+
+  }
+
+  enemy.position.x=THREE.MathUtils.clamp(enemy.position.x,-1.3,3.2);
+
+ }
+
+ player.lookAt(enemy.position.x,0,player.position.z);
+
+ enemy.lookAt(player.position.x,0,enemy.position.z);
+
+ if(messageTimer>0){
+
+  messageTimer-=dt;
+
+ }else{
+
+  $('message').textContent='';
+
+ }
+
+ bars();
+
+ renderer.render(scene,camera);
+
+}
+
+requestAnimationFrame(loop);
+
+addEventListener('resize',()=>{
+
+ camera.aspect=innerWidth/innerHeight;
+
+ camera.updateProjectionMatrix();
+
+ renderer.setSize(innerWidth,innerHeight);
+
+});
+
+bars();
+
+</script>
+
+</body>
+
+</html>
